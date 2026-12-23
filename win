@@ -1,0 +1,32 @@
+# Voice mode for dictation-cleanup, on Windows. It only needs Ollama and installs nothing.
+#   irm https://github.com/Aniket-Kumarr/dictation-cleanup/raw/main/win|iex
+& {
+  $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+  $url = 'http://localhost:4860/'; $from = 'https://raw.githubusercontent.com/Aniket-Kumarr/dictation-cleanup/main'
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  function Test-Url($u) { try { $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $u; $true } catch { $false } }
+
+  if (Test-Url $url) { Write-Host "Voice mode is already on: $url"; Start-Process $url; return }
+
+  if (-not (Test-Url 'http://127.0.0.1:11434/api/version')) {
+    $app = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama app.exe'
+    if (Test-Path $app) { Write-Host 'Opening Ollama...'; Start-Process $app }
+    elseif (Get-Command ollama -ErrorAction SilentlyContinue) { Write-Host 'Starting Ollama...'; Start-Process ollama -ArgumentList 'serve' -WindowStyle Hidden }
+    else { Write-Host 'Voice mode needs Ollama. Get it free at https://ollama.com/download, then paste the line again.'; return }
+    $n = 0; while (-not (Test-Url 'http://127.0.0.1:11434/api/version')) { $n++; if ($n -gt 30) { Write-Host "Ollama didn't start. Open it yourself, then paste the line again."; return }; Start-Sleep 1 }
+  }
+
+  try { $page = (New-Object Net.WebClient).DownloadData("$from/voice.html") } catch { Write-Host "Couldn't get the page. Check your internet, then paste the line again."; return }
+  $server = New-Object Net.HttpListener; $server.Prefixes.Add($url)
+  try { $server.Start() } catch { Write-Host 'Port 4860 is busy. Close whatever is using it, then paste the line again.'; return }
+  Write-Host "`nVoice mode is on: $url`nUse Chrome or Edge. Keep this window open, and press Ctrl+C when you're done."
+  Start-Process $url
+  try {
+    while ($server.IsListening) {
+      $next = $server.GetContextAsync(); while (-not $next.AsyncWaitHandle.WaitOne(300)) { }
+      $r = $next.Result.Response; $r.Headers['Cache-Control'] = 'no-store'
+      if ($next.Result.Request.Url.AbsolutePath -eq '/') { $r.ContentType = 'text/html; charset=utf-8'; $r.ContentLength64 = $page.Length; $r.OutputStream.Write($page, 0, $page.Length) } else { $r.StatusCode = 404 }
+      $r.Close()
+    }
+  } finally { $server.Stop() }
+}

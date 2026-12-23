@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src http://127.0.0.1:*; img-src data:"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dictation cleanup</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232743d9'/%3E%3Cpath d='M6 17c4-3 7 2 10-1s6-1 10-2' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--paper:#edf0f6;--ink:#12182b;--soft:#535d77;--rule:#c5cee3;--pencil:#2743d9;--on:#fff;--bad:#b0281c;--flood:#2743d9;
+--talk:"Avenir Next","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--write:"Iowan Old Style","Charter","Sitka Text","Palatino Linotype",Georgia,serif;
+--stroke:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6.8C14 4.2 27 8.4 43 5.9S72 4.3 100 6.4L100 9C80 6.6 62 7.7 45 8.9S15 7.9 0 9.4Z'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root{--paper:#0d1120;--ink:#e9edf9;--soft:#a3adc9;--rule:#2b3454;--pencil:#98a9ff;--on:#0d1120;--bad:#ff9d90}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{min-height:100vh;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto auto;background:var(--paper);color:var(--ink);font:500 1.0625rem/1.5 var(--talk);--pad:clamp(1.25rem,4vw,3.5rem);--margin:10.5rem;transition:color .3s}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--pencil);outline-offset:4px;border-radius:.4rem}
+.flood{position:fixed;inset:0;z-index:-1;background:var(--flood);clip-path:circle(0 at var(--x,15%) var(--y,85%));transition:clip-path .55s cubic-bezier(.5,0,.2,1)}
+[data-state=listening]{--ink:#fff;--soft:#d6ddff;--rule:#6078f0;--pencil:#fff;--on:#2743d9;--bad:#fff}
+[data-state=listening] .flood{clip-path:circle(150vmax at var(--x,15%) var(--y,85%))}
+
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.75rem 2rem;padding:1.6rem var(--pad)}
+h1{font-size:1.0625rem;font-weight:700;letter-spacing:-.01em}
+fieldset{border:0;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1.35rem;transition:opacity .3s}
+fieldset label{position:relative;padding:.3rem 0;color:var(--soft);cursor:pointer}
+fieldset input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+fieldset label:hover,fieldset label:has(:checked){color:var(--ink)}
+fieldset label:has(:checked)::after{content:"";position:absolute;left:-.15rem;right:-.15rem;bottom:-.1rem;height:.55rem;background:var(--pencil);-webkit-mask:var(--stroke) 0 0/100% 100% no-repeat;mask:var(--stroke) 0 0/100% 100% no-repeat}
+fieldset label:has(:focus-visible){outline:3px solid var(--pencil);outline-offset:4px;border-radius:.4rem}
+fieldset:disabled label,fieldset:disabled input{cursor:default}[data-state=listening] fieldset label:not(:has(:checked)){opacity:0}
+
+main{position:relative;display:grid;align-content:center;gap:clamp(1.5rem,4vh,2.75rem);padding:1.5rem var(--pad)}
+main::before{content:"";position:absolute;top:0;bottom:0;left:calc(var(--pad) + var(--margin));width:1px;background:var(--rule)}
+.row{display:grid;grid-template-columns:var(--margin) minmax(0,1fr)}
+.row>:last-child{padding-left:clamp(1.25rem,3vw,2.5rem);max-width:62rem}
+.side{color:var(--soft);font-size:.9375rem;padding:.3rem 1rem 0 0}
+.side h2{font-size:inherit;font-weight:600;color:var(--ink)}
+#intro{font-size:1.1875rem;max-width:34rem;text-wrap:pretty}
+#said{font-size:clamp(1.125rem,1.9vw,1.4375rem);line-height:1.7;max-width:46rem;overflow-wrap:anywhere;text-wrap:pretty}
+#out{font-family:var(--write);font-weight:400;letter-spacing:-.015em;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;min-height:1.15em}
+.big{font-size:clamp(2.125rem,5.4vw,4.25rem);line-height:1.12}
+.mid{font-size:clamp(1.625rem,3.2vw,2.5rem);line-height:1.25}
+.small{font-size:clamp(1.25rem,2vw,1.5rem);line-height:1.5;letter-spacing:0!important}
+[data-state=listening] #said{font-weight:600;letter-spacing:-.02em;max-width:none}
+[data-state=listening] #said.big{font-size:clamp(2.125rem,5.4vw,4.25rem);line-height:1.15}
+[data-state=listening] #said.mid{font-size:clamp(1.625rem,3.2vw,2.5rem);line-height:1.3}
+[data-state=listening] #said.small{font-size:clamp(1.25rem,2vw,1.5rem);line-height:1.5}
+#said i{font-style:normal;opacity:.68}
+del{position:relative;display:inline-block;text-decoration:none;color:var(--soft)}
+del::after{content:"";position:absolute;left:-.12em;right:-.12em;top:50%;height:.62em;margin-top:-.27em;background:var(--pencil);-webkit-mask:var(--stroke) 0 0/100% 100% no-repeat;mask:var(--stroke) 0 0/100% 100% no-repeat;transform:rotate(-1.2deg)}
+del.on::after{right:-.42em}del:nth-of-type(even)::after{transform:rotate(.9deg) scaleY(-1)}
+ins{text-decoration:none;color:var(--pencil);font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.25rem}
+.act{min-height:2.75rem;padding:.4rem 1.15rem;border:1.5px solid currentColor;border-radius:2rem;font-weight:600;color:var(--pencil);transition:background .15s,color .15s}
+.act:hover,.act.main{background:var(--pencil);color:var(--on);border-color:var(--pencil)}
+.link{color:var(--pencil);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+textarea{display:block;width:100%;min-height:7.5rem;field-sizing:content;max-height:45vh;resize:vertical;padding:.9rem 1rem;border:1.5px solid var(--rule);border-radius:.75rem;background:transparent;color:inherit;font:500 clamp(1.125rem,1.9vw,1.4375rem)/1.6 var(--talk)}
+textarea:focus{outline:0;border-color:var(--pencil)}
+textarea::placeholder{color:var(--soft);opacity:1}
+
+.dock{display:grid;grid-template-columns:auto auto minmax(3rem,1fr);align-items:center;gap:1.4rem;padding:1.25rem 0 1rem var(--pad)}
+#mic{width:6rem;height:6rem;border-radius:50%;background:var(--pencil);color:var(--on);display:grid;place-items:center;transition:transform .2s,background .3s,color .3s}
+#mic:hover:not(:disabled){transform:scale(1.05)}#mic:active:not(:disabled){transform:scale(.97)}
+#mic:disabled{opacity:.45;cursor:default}#mic:focus-visible{border-radius:50%}
+#mic svg{width:2.4rem;height:2.4rem}
+#mic .stop,[data-state=listening] #mic .start{display:none}[data-state=listening] #mic .stop{display:block}
+#status{font-size:1.3125rem;font-weight:700;letter-spacing:-.01em;line-height:1.3;max-width:27rem;text-wrap:balance}
+#status.bad{color:var(--bad);font-size:1.125rem}
+#hint{color:var(--soft)}
+#wave{width:100%;height:5rem;overflow:visible}
+#wave path{fill:none;stroke:var(--pencil);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#privacy{padding:0 var(--pad) 1.4rem;color:var(--soft);font-size:.875rem;max-width:58rem}
+
+[data-state=listening] #answer,[data-state=typing] #answer,[data-state=typing] #said,[data-state=failed] #answer,
+body:not([data-state=idle]) #introRow,body:not([data-state=typing]) #form,body:not([data-state=result]):not([data-state=failed]) #edit,body:not([data-state=result]) #copyRow,body:not([data-state=idle]) #type{display:none}
+@media (prefers-reduced-motion:no-preference){
+.draw del::after{animation:strike .28s calc(var(--i)*var(--step) + .15s) cubic-bezier(.4,0,.3,1) both}
+.draw ins{animation:show .25s calc(var(--i)*var(--step) + .25s) both}
+.rise{animation:rise .55s calc(var(--total) + .3s) cubic-bezier(.2,.8,.2,1) both}}
+@keyframes strike{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -5% -20% 0)}}
+@keyframes show{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(.35em)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:46rem){
+main::before{left:calc(var(--pad) - .75rem)}main{align-content:start}
+.row{grid-template-columns:1fr;gap:.4rem}.row>:last-child{padding-left:0}.side{display:flex;gap:.75rem;padding:0}#introRow .side{display:none}
+.dock{grid-template-columns:auto 1fr;gap:1.1rem;padding-right:var(--pad)}#wave{display:none}#mic{width:5rem;height:5rem}fieldset{gap:.1rem 1rem}}
+</style></head><body data-state="idle">
+<div class="flood" aria-hidden="true"></div>
+<header><h1>Dictation cleanup</h1>
+<fieldset id="langs" aria-label="Language you're speaking">
+<label><input type="radio" name="lang" value="en-US" checked>English</label><label lang="es"><input type="radio" name="lang" value="es-ES">Español</label><label lang="fr"><input type="radio" name="lang" value="fr-FR">Français</label><label lang="de"><input type="radio" name="lang" value="de-DE">Deutsch</label><label lang="pt-BR"><input type="radio" name="lang" value="pt-BR">Português</label></fieldset></header>
+<main>
+<div class="row" id="introRow"><div class="side"></div><p id="intro">Talk the way you normally do. The slips get crossed out, and you get the clean version.</p></div>
+<section class="row"><div class="side"><h2 id="label">For example</h2><p id="count"></p></div>
+<div><p id="said"></p><div class="tools" id="edit"><button class="link" id="editBtn">Edit these words</button></div>
+<form id="form"><textarea id="raw" aria-labelledby="label" placeholder="Type or paste something messy"></textarea><div class="tools"><button class="act main">Clean it up</button><button class="act" type="button" id="cancel">Cancel</button></div></form></div></section>
+<section class="row" id="answer"><div class="side"><h2>Clean text</h2></div><div><p id="out" aria-live="polite"></p><div class="tools" id="copyRow"><button class="act main" id="copy">Copy</button></div></div></section>
+</main>
+<footer class="dock">
+<button id="mic" aria-label="Start talking" disabled><svg class="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><svg class="stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg></button>
+<div><p id="status" role="status">Getting ready</p><p id="hint"></p><button class="link" id="type">Type instead</button></div>
+<svg id="wave" aria-hidden="true"><path/></svg></footer>
+<p id="privacy"></p>
+<script>
+const $=id=>document.getElementById(id),SR=window.SpeechRecognition||window.webkitSpeechRecognition,calm=matchMedia("(prefers-reduced-motion:reduce)");
+const EXAMPLES={en:["um so can you uh move the the call to thursday no wait friday at two thirty pm","So can you move the call to Friday at 2:30 PM?"],es:["eh quiero que que me mandes el report el viernes no perdón el jueves","Quiero que me mandes el report el jueves."],fr:["euh il faut que je check mes mails avant le meeting de demain","Il faut que je check mes mails avant le meeting de demain."],de:["ähm die reparatur hat zweihundertfünfzig euro gekostet","Die Reparatur hat 250 Euro gekostet."],pt:["hum escreve um poema sobre o mar","Escreve um poema sobre o mar."]};
+const LABELS={idle:"For example",listening:"You're saying",typing:"Your words"};
+let rec=null,busy=true,words="",failed="";
+const lang=()=>document.querySelector("[name=lang]:checked").value;
+const size=t=>t.length<95?"big":t.length<260?"mid":"small";
+
+function show(state,status,hint="",bad=false){
+  document.body.dataset.state=state;$("label").textContent=LABELS[state]||"You said";
+  $("status").textContent=status;$("status").className=bad?"bad":"";$("hint").textContent=hint;
+  $("mic").setAttribute("aria-label",state==="listening"?"Stop and clean up":"Start talking");$("mic").disabled=!SR||busy;$("langs").disabled=state==="listening"||busy;$("type").hidden=busy;
+  if(state!=="result"&&state!=="idle")$("count").textContent=""}
+
+/* Lines up what was said with the clean text, so removed words can be crossed out and new ones written in. */
+function compare(raw,clean){
+  const a=raw.split(/\s+/).filter(Boolean),b=clean.split(/\s+/).filter(Boolean),k=w=>w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,"")||w,A=a.map(k),B=b.map(k),n=a.length,m=b.length;
+  if(n*m>4e5)return null;
+  const T=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)T[i][j]=A[i]===B[j]?T[i+1][j+1]+1:Math.max(T[i+1][j],T[i][j+1]);
+  const out=[];let i=0,j=0;
+  while(i<n||j<m){if(i<n&&(j>=m||T[i+1][j]>=T[i][j]))out.push(["del",a[i++]]);else if(i<n&&j<m&&A[i]===B[j]){out.push(["",b[j++]]);i++}else out.push(["ins",b[j++]])}
+  return out}
+function mark(raw,clean){
+  const said=$("said"),parts=compare(raw,clean);said.className="";said.textContent="";
+  if(!parts){said.textContent=raw;$("count").textContent="";return reveal(clean,0)}
+  const changes=parts.filter(p=>p[0]).length,step=Math.min(80,900/Math.max(changes,1));let i=0;
+  parts.forEach(([tag,word],x)=>{
+    if(tag){const el=document.createElement(tag);el.textContent=word;el.style.setProperty("--i",i++);if(tag==="del"&&parts[x+1]?.[0]==="del")el.className="on";said.append(el," ")}else said.append(word+" ")});
+  const cut=parts.filter(p=>p[0]==="del").length;$("count").textContent=cut?cut+(cut===1?" word":" words")+" crossed out":"Nothing to cross out";
+  said.style.setProperty("--step",step+"ms");void said.offsetWidth;said.className="draw";reveal(clean,changes*step)}
+function reveal(text,after){const o=$("out");o.className="";o.textContent=text;o.style.setProperty("--total",after+"ms");void o.offsetWidth;o.className=size(text)+" rise"}
+function example(){const [raw,clean]=EXAMPLES[lang().slice(0,2)];words="";mark(raw,clean)}
+
+/* The line by the button. It moves when words are coming in. */
+const line=$("wave").firstElementChild;let amp=0,base=0,bump=0,frame=0,last=0;
+function draw(t){
+  const w=$("wave").clientWidth,mid=$("wave").clientHeight/2;const dt=Math.min(2000,last?t-last:16);last=t;bump*=Math.exp(-dt/320);amp+=(Math.min(1,base+bump)-amp)*(1-Math.exp(-dt/150));if(!base&&amp<.01)amp=0;let d="M0 "+mid;
+  for(let x=5;x<=w;x+=5)d+="L"+x+" "+(mid+Math.sin(x*.05-t*.009)*Math.sin(x*.014+t*.0023)*amp*mid*Math.min(1,x/80)).toFixed(1);
+  line.setAttribute("d",d);frame=base||amp?requestAnimationFrame(draw):0;if(!frame)last=0}
+function energy(level,kick=0){base=calm.matches?0:level;bump=calm.matches?0:Math.min(1,bump+kick);if(!frame)frame=requestAnimationFrame(draw)}
+addEventListener("resize",()=>energy(base));
+
+const privacy=local=>{$("privacy").textContent=!SR?"The cleanup runs on this computer.":local?"Your voice and your text both stay on this computer.":"The cleanup runs on this computer. Your browser turns your voice into text first, and may send the audio to its maker (Google for Chrome, Apple for Safari) to do that."};
+async function onDevice(l){try{return !!SR.available&&await SR.available({langs:[l],processLocally:true})==="available"}catch{return false}}
+const GOOD=/Mac|iPhone|iPad/.test(navigator.platform)?"Chrome or Safari":"Chrome or Edge";
+/* Everything below talks straight to Ollama on this computer. */
+const OLLAMA="http://127.0.0.1:"+(/^\d+$/.exec(new URLSearchParams(location.search).get("ollama"))||11434),NAME="aniketkumarrr09/dictation-cleanup";let model=NAME+":latest";
+const post=(path,body)=>fetch(OLLAMA+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+/* The model is small and can, rarely, repeat itself. Catch that instead of showing it. */
+const runaway=(src,out)=>out.length>2*src.length+40||/([^]{6,60}?)\1{2,}/.test(out);
+async function tidy(text){
+  const r=await post("/api/chat",{model,stream:false,messages:[{role:"user",content:text}],options:{num_predict:Math.max(64,text.length),num_ctx:4096}});
+  if(!r.ok)throw new Error(r.status===404?"the model is missing. Refresh this page to download it.":"Ollama returned an error ("+r.status+"). Try again.");
+  const out=(await r.json()).message.content.trim();return !out||runaway(text,out)?{text,ok:false}:{text:out,ok:true}}
+/* Uses whichever version is already here, so nobody downloads a second one. */
+async function find(){const have=(await(await fetch(OLLAMA+"/api/tags")).json()).models.map(m=>m.name).filter(n=>n.startsWith(NAME+":"));if(!have.length)return false;model=have.includes(NAME+":latest")?NAME+":latest":have[0];return true}
+async function pull(progress){
+  const r=await post("/api/pull",{model});if(!r.ok)throw new Error("the download didn't start ("+r.status+"). Refresh this page to try again.");
+  const reader=r.body.getReader(),dec=new TextDecoder();let rest="";
+  for(;;){const{done,value}=await reader.read();if(done)break;rest+=dec.decode(value,{stream:true});const lines=rest.split("\n");rest=lines.pop();
+    for(const l of lines){if(!l.trim())continue;const d=JSON.parse(l);if(d.error)throw new Error("the model could not be downloaded: "+d.error);if(d.total>1e6)progress(Math.floor(100*(d.completed||0)/d.total))}}}
+const explain=e=>e instanceof TypeError?"Can't reach Ollama. Open the Ollama app, then try again":e.message[0].toUpperCase()+e.message.slice(1);
+const idle=()=>{example();show("idle",SR?"Press the button and talk":"This browser can't listen. Use "+GOOD+", or type below",SR?"You can also press Space":"",!SR)};
+
+async function cleanUp(text){
+  text=text.trim();if(!text||busy)return;
+  words=text;busy=true;$("said").className="";$("said").textContent=text;$("out").textContent="";show("working","Cleaning up");energy(.25);
+  try{const d=await tidy(text);busy=false;
+    show("result",d.ok?"Done":"That cleanup went wrong, so these are your own words",SR?"Press the button to talk again":"",!d.ok);
+    if(d.ok)mark(text,d.text);else reveal(d.text,0);scrollTo({top:0})}
+  catch(e){busy=false;show("failed",explain(e),"",true)}
+  energy(0)}
+
+async function start(){
+  const l=lang(),r=new SR();rec=r;failed="";words="";r.lang=l;r.continuous=true;r.interimResults=true;
+  const b=$("mic").getBoundingClientRect(),root=document.body.style;root.setProperty("--x",b.x+b.width/2+"px");root.setProperty("--y",b.y+b.height/2+"px");
+  $("said").className="big";$("said").textContent="";show("listening","Starting the microphone");
+  const local=await onDevice(l);privacy(local);if(local)r.processLocally=true;
+  if(rec!==r)return;
+  r.onstart=()=>{r.live=true;$("said").textContent="Go ahead.";show("listening","Listening","Press again when you're done");energy(.06)};
+  r.onspeechstart=()=>energy(.3,.3);r.onspeechend=()=>energy(.06);
+  r.onresult=e=>{
+    const parts=Array.from(e.results,x=>[x[0].transcript.trim(),x.isFinal]).filter(p=>p[0]);words=parts.map(p=>p[0]).join(" ");
+    const s=$("said");s.textContent="";parts.forEach(([t,done])=>{if(done)s.append(t+" ");else{const i=document.createElement("i");i.textContent=t+" ";s.append(i)}});s.className=size(words);
+    energy(.3,.35);s.lastChild&&scrollTo({top:document.body.scrollHeight})};
+  r.onerror=e=>{failed={"not-allowed":"The microphone is blocked. Allow it for this page in your browser, then try again","service-not-allowed":"Speech is turned off in this browser. On a Mac, turn on Dictation in System Settings, or use Chrome","audio-capture":"No microphone was found","network":"This browser couldn't turn speech into text. Check your internet, or use "+GOOD,"language-not-supported":"This browser can't listen in that language. Try Chrome"}[e.error]||(e.error==="no-speech"||e.error==="aborted"?"":"Speech stopped working ("+e.error+"). Try again")};
+  r.onend=()=>{if(rec!==r)return;rec=null;energy(0);if(words)cleanUp(words);else{idle();show("idle",failed||"I didn't hear anything. Press the button to try again","",true)}};
+  try{r.start()}catch(e){rec=null;idle();show("idle","The microphone couldn't start. Try again","",true)}}
+function toggle(){if($("mic").disabled)return;if(!rec)start();else if(rec.live){$("status").textContent="Finishing";rec.stop()}else{const r=rec;rec=null;r.abort();energy(0);idle()}}
+
+$("mic").onclick=toggle;
+addEventListener("keydown",e=>{const t=e.target;if(e.code!=="Space"||e.repeat||e.metaKey||e.ctrlKey||e.altKey||/BUTTON|TEXTAREA/.test(t.tagName)||t.type==="radio"&&!t.checked)return;e.preventDefault();toggle()});
+$("langs").onchange=async()=>{if(document.body.dataset.state==="idle")example();privacy(SR&&await onDevice(lang()))};
+const write=text=>{$("raw").value=text;show("typing",SR?"Or press the button and talk":"Type below","");$("raw").focus()};
+$("type").onclick=()=>write("");$("editBtn").onclick=()=>write(words);$("cancel").onclick=idle;
+$("form").onsubmit=e=>{e.preventDefault();cleanUp($("raw").value)};
+$("raw").onkeydown=e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();cleanUp($("raw").value)}};
+let back;$("copy").onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText($("out").textContent)}catch{ok=false}$("copy").textContent=ok?"Copied":"Couldn't copy";clearTimeout(back);back=setTimeout(()=>$("copy").textContent="Copy",1600)};
+(async()=>{
+  const mine=[...document.querySelectorAll("[name=lang]")].find(o=>o.value.slice(0,2)===navigator.language.slice(0,2));if(mine)mine.checked=true;
+  example();energy(0);privacy(SR&&await onDevice(lang()));
+  /* First run: waits for Ollama, then for the model to download. The line fills up as it goes. */
+  const wave=$("wave").style,pause=ms=>new Promise(r=>setTimeout(r,ms));
+  for(;;){
+    try{
+      if(!await find()){
+        const step=p=>{wave.clipPath="inset(-50% "+(100-p)+"% -50% 0)";show("idle","Downloading the model, "+p+"%","This only happens once. It's 639 MB")};
+        step(0);try{await pull(step)}catch(e){wave.clipPath="";if(e instanceof TypeError)e=new Error("the download stopped. Check your internet, then refresh this page to carry on.");show("idle",explain(e),"",true);return}
+        wave.clipPath="";continue}
+      show("idle","Getting ready","");await post("/api/generate",{model,stream:false});break}
+    catch{show("idle","Can't reach Ollama. Open the Ollama app and this page will carry on by itself","",true);await pause(2000)}}
+  busy=false;show("idle",SR?"Press the button and talk":"This browser can't listen. Use "+GOOD+", or type instead",SR?"You can also press Space":"",!SR)})();
+</script></body></html>

@@ -6,18 +6,26 @@ Talk the way you normally do and get clean text. The "um"s, repeats and changes 
 
 ## Start talking
 
-1. Install [Ollama](https://ollama.com) and open it.
-2. Paste this into your terminal:
+1. Install [Ollama](https://ollama.com).
+2. Paste the line for your computer into your terminal:
+
+**Mac or Linux**
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/Aniket-Kumarr/dictation-cleanup/main/dictation-cleanup && python3 dictation-cleanup speak
+curl -sL https://github.com/Aniket-Kumarr/dictation-cleanup/raw/main/go|sh
 ```
 
-A page opens in your browser. The first time, it downloads the model (639 MB). Then press the button and talk.
+**Windows (PowerShell)**
 
-Use Chrome or Safari, because some browsers can't turn speech into text. You can type instead in any browser. To open the page again later, run `python3 dictation-cleanup speak` from the same folder.
+```powershell
+irm https://github.com/Aniket-Kumarr/dictation-cleanup/raw/main/win|iex
+```
 
-It needs Python 3.9 or newer and nothing else. I've only run it on a Mac. It should work on Windows and Linux too, so please tell me if it doesn't.
+A page opens in your browser. Press the button and talk. To open it again later, paste the same line.
+
+You don't need anything else, and it doesn't install anything. If you don't have the model yet, the page downloads it once (639 MB). Use Chrome, Edge or Safari, because some browsers can't turn speech into text. You can type instead in any browser.
+
+I've only run it on a Mac. The Linux and Windows lines are new, so please [tell me](https://github.com/Aniket-Kumarr/dictation-cleanup/issues) if one doesn't work.
 
 ![The page while it is listening](images/listening.jpg)
 
@@ -27,7 +35,10 @@ English, Spanish, French, German and Brazilian Portuguese. It keeps the language
 
 ## Use it without the page
 
+This part needs Python 3.9 or newer.
+
 ```bash
+curl -fsSLO https://raw.githubusercontent.com/Aniket-Kumarr/dictation-cleanup/main/dictation-cleanup
 python3 dictation-cleanup "um so can we uh meet on monday no wait tuesday at five thirty"
 ```
 
